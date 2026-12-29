@@ -605,9 +605,9 @@
   <!-- ===== Recepção ===== -->
   <section class="section section--reception reveal">
     <p class="eyebrow">Festa</p>
-    <h2 class="place-name">Balneário Meireles</h2>
-    <p class="place-sub">Confraternização após a cerimônia</p>
-    <a class="btn-outline" href="https://www.google.com/maps/search/?api=1&query=Balneario%20Meireles%20Chapadinha%20MA" target="_blank" rel="noopener">Ver localização</a>
+    <h2 class="place-name">Rancho Verde</h2>
+    <p class="place-sub">Chapadinha – MA<br>Confraternização após a cerimônia</p>
+    <a class="btn-outline" href="https://www.google.com/maps/search/?api=1&query=Rancho%20Verde%20Chapadinha%20MA" target="_blank" rel="noopener">Ver localização</a>
   </section>
 
   <!-- ===== Presentes ===== -->
@@ -819,15 +819,46 @@
     });
   });
 
-  // Each gift value updates the caption below the Pix key when selected.
+  // ---- Pix "Copia e Cola" com o valor já preenchido (BR Code / EMV) ----
+  var PIX_NAME = 'IHANNY GABRIELLY';
+  var PIX_CITY = 'CHAPADINHA';
+
+  function emv(id, value){ return id + String(value.length).padStart(2, '0') + value; }
+  function crc16(str){
+    var crc = 0xFFFF;
+    for (var i = 0; i < str.length; i++){
+      crc ^= str.charCodeAt(i) << 8;
+      for (var j = 0; j < 8; j++){
+        crc = (crc & 0x8000) ? (((crc << 1) ^ 0x1021) & 0xFFFF) : ((crc << 1) & 0xFFFF);
+      }
+    }
+    return crc.toString(16).toUpperCase().padStart(4, '0');
+  }
+  function buildPix(amount){
+    var p = emv('00', '01') + emv('01', '11')
+          + emv('26', emv('00', 'BR.GOV.BCB.PIX') + emv('01', PIX_KEY))
+          + emv('52', '0000') + emv('53', '986')
+          + emv('54', Number(amount).toFixed(2))
+          + emv('58', 'BR') + emv('59', PIX_NAME) + emv('60', PIX_CITY)
+          + emv('62', emv('05', '***')) + '6304';
+    return p + crc16(p);
+  }
+
+  // Cada "Presentear" copia o código Pix Copia e Cola já com o valor escolhido.
   var pixQrCaption = document.getElementById('pixQrCaption');
   document.querySelectorAll('.btn-gift').forEach(function(btn){
     btn.addEventListener('click', function(){
       var label = btn.getAttribute('data-value-label');
+      var amount = btn.getAttribute('data-amount');
       lastGiftLabel = label;
 
-      pixQrCaption.textContent = 'Copie a chave Pix acima para pagar ' + label;
-      showToast('Copie a chave Pix para presentear com ' + label + '!');
+      copyText(buildPix(amount)).then(function(){
+        pixQrCaption.textContent = 'Código Pix de ' + label + ' copiado! No seu banco, use "Pix Copia e Cola".';
+        showToast('Código Pix de ' + label + ' copiado! No banco, use "Pix Copia e Cola" — o valor já vem preenchido.');
+      }).catch(function(){
+        pixQrCaption.textContent = 'Não foi possível copiar. Copie a chave Pix acima para pagar ' + label;
+        showToast('Não foi possível copiar. Chave: ' + PIX_KEY);
+      });
 
       document.querySelector('.pix-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
